@@ -5,10 +5,23 @@
   "type": "module",
   "description": "DSH: единый манифест инструментов в системном промпте (TOOLS.md / manifest.json)",
   "main": "lib/index.js",
-  "exports": { ".": "./lib/index.js" },
-  "files": ["lib", "manifest.json", "scripts", "README.md"],
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "lib",
+    "manifest.json",
+    "scripts",
+    "README.md",
+    "cordis.patch.yml"
+  ],
   "scripts": {
     "render": "node scripts/render.mjs",
     "selftest": "node scripts/selftest.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   }
 }
