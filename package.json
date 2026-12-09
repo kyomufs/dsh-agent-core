@@ -9,11 +9,11 @@
     ".": "./lib/index.js"
   },
   "files": [
-    "README.md",
-    "cordis.patch.yml",
     "lib",
+    "scripts",
     "manifest.json",
-    "scripts"
+    "cordis.patch.yml",
+    "README.md"
   ],
   "scripts": {
     "render": "node scripts/render.mjs",
