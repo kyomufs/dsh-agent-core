@@ -1,4 +1,3 @@
-# bundle patch: rows are inserted into the profile composition on install.
 - insert:
     - id: agent-core
       name: dsh-agent-core
