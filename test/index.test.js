@@ -25,8 +25,9 @@ test('apply: текст секции собирается из живого ко
   const section = mount(Config({}))
   const text = section.text()
   assert.match(text, /## Инструментарий \(единый манифест\)/)
-  assert.match(text, /\| Браузер \| playwright \(MCP\) \|/)
+  assert.match(text, /\| Браузер \| mcp__playwright__browser_\* \|/)
   assert.match(text, /Nix: разово `nix shell nixpkgs#/)
+  assert.match(text, /mcp__open-websearch__search/)
 })
 
 test('apply: текст не бросает на пустом списке доменов', () => {

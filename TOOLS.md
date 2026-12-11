@@ -8,18 +8,18 @@
 
 | Домен | Инструмент | Fallback | Когда |
 | --- | --- | --- | --- |
-| Веб-поиск | web_search | web_fetch → markitdown | новый факт, версия, API, документация |
-| URL / PDF / DOCX → md | markitdown | web_fetch + read | страница, документ, отчёт |
-| Браузер | playwright (MCP) | agent-desktop + accessibility tree | клик, JS-рендер, сессия |
-| Зрение по картинке | read_image (встроенный) | modlens | скриншот, схема, фото: сначала встроенный, затем modlens |
-| Десктоп-GUI | agent-desktop | playwright (если это веб) | нативное окно, accessibility tree |
-| Файлы | read / write / edit / apply_patch | bash — только бинарное или массовое | правка кода и текста |
-| Поиск по коду | glob / grep | bash rg, если grep недоступен | найти файл или строку |
+| Веб-поиск | mcp__open-websearch__search | web_fetch → markitdown | новый факт, версия, API, документация |
+| URL / PDF / DOCX → md | mcp__markitdown__convert_to_markdown | web_fetch + read | страница, документ, отчёт |
+| Браузер | mcp__playwright__browser_* | mcp__agent-desktop__* (accessibility tree) | клик, JS-рендер, сессия |
+| Зрение по картинке | readimage | modlens_readimage | скриншот, схема, фото: сначала встроенный, затем modlens |
+| Десктоп-GUI | mcp__agent-desktop__* | mcp__playwright__browser_* (если это веб) | нативное окно, accessibility tree |
+| Файлы | read / write_tool / edit_tool | bash — только бинарное или массовое | правка кода и текста |
+| Поиск по коду | glob_tool / grep_tool | bash rg, если grep недоступен | найти файл или строку |
 | Команды и процессы | bash | jobs для фоновых | сборка, тесты, git, системные утилиты |
-| Правила стека | skill | web_search + официальные доки | API фреймворка, дисциплина языка |
-| Офисные документы | officecli (скиллы office*) | markitdown для чтения | docx, xlsx, pptx |
+| Правила стека | skill_tool | mcp__open-websearch__search + официальные доки | API фреймворка, дисциплина языка |
+| Офисные документы | mcp__officecli__officecli | mcp__markitdown__convert_to_markdown | docx, xlsx, pptx |
 | LSP | lsp_* (если включён) | bash <компилятор> --check | диагностика, символы, формат |
-| Subagent | subagent | сам, если ≤3 шагов | >5 источников, независимая ветка работы |
+| Subagent | subagent_tool / subagentfork | сам, если ≤3 шагов | >5 источников, независимая ветка работы |
 | Многораундовая цель | create_goal / update_goal | todo_write | работа переживает один ответ |
 | План | todo_write | — | ≥3 шага, нужен видимый прогресс |
 
