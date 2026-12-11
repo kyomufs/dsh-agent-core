@@ -1,27 +1,38 @@
 {
   "name": "dsh-agent-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DSH: единый манифест инструментов в системном промпте (TOOLS.md / manifest.json)",
+  "description": "DSH: манифест инструментов в системном промпте с редактированием в Settings → Инструменты",
   "main": "lib/index.js",
   "exports": {
-    ".": "./lib/index.js"
+    ".": "./lib/index.js",
+    "./client": "./client.js"
   },
   "files": [
     "lib",
     "scripts",
-    "manifest.json",
+    "client.js",
     "cordis.patch.yml",
     "README.md"
   ],
   "scripts": {
     "render": "node scripts/render.mjs",
-    "selftest": "node scripts/selftest.mjs"
+    "selftest": "node scripts/selftest.mjs",
+    "test": "node --test test/*.test.js"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0"
   }
 }

@@ -1,52 +1,59 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeManifest, renderShort, renderLong } from '../lib/render.js'
+import { normalizeConfig, renderShort, renderLong } from '../lib/render.js'
 
 const raw = {
-  version: 3,
+  header: 'Инструменты',
   domains: [
     { domain: 'browser', tool: 'playwright', fallback: 'agent-desktop', when: 'клик' },
     { domain: 'bad' },
   ],
-  rules: ['одно правило', 42],
+  rules: ['одно правило', 42, '  '],
   nix: { shell: 'nix shell nixpkgs#{nmap}' },
-  install: { cli: 'nix shell' },
+  install: [{ name: 'cli', how: 'nix shell' }, { name: '', how: 'x' }],
 }
 
-test('normalizeManifest: отбрасывает неполные домены и не-строки', () => {
-  const m = normalizeManifest(raw)
-  assert.equal(m.version, 3)
-  assert.equal(m.rows.length, 1)
-  assert.equal(m.rows[0].tool, 'playwright')
-  assert.equal(m.rows[0].fallback, 'agent-desktop')
-  assert.deepEqual(m.rules, ['одно правило'])
+test('normalizeConfig: отбрасывает неполные строки и мусор', () => {
+  const cfg = normalizeConfig(raw)
+  assert.equal(cfg.header, 'Инструменты')
+  assert.equal(cfg.domains.length, 1)
+  assert.equal(cfg.domains[0].tool, 'playwright')
+  assert.equal(cfg.domains[0].fallback, 'agent-desktop')
+  assert.deepEqual(cfg.rules, ['одно правило', '42'])
+  assert.deepEqual(cfg.install, [{ name: 'cli', how: 'nix shell' }])
 })
 
-test('normalizeManifest: fallback и when по умолчанию', () => {
-  const m = normalizeManifest({ domains: [{ domain: 'x', tool: 'y' }] })
-  assert.equal(m.rows[0].fallback, '—')
-  assert.equal(m.rows[0].when, '')
-  assert.equal(m.version, 1)
-  assert.deepEqual(m.rules, [])
+test('normalizeConfig: значения по умолчанию', () => {
+  const cfg = normalizeConfig({})
+  assert.match(cfg.header, /Инструментарий/)
+  assert.deepEqual(cfg.domains, [])
+  assert.deepEqual(cfg.install, [])
+  assert.equal(cfg.nix.persistent, '')
 })
 
-test('normalizeManifest: мусор отвергается', () => {
-  assert.throws(() => normalizeManifest(null), /ожидается объект/)
-  assert.throws(() => normalizeManifest({ domains: [] }), /пустой список/)
-  assert.throws(() => normalizeManifest({}), /пустой список/)
+test('normalizeConfig: мусор не бросает', () => {
+  assert.doesNotThrow(() => normalizeConfig(null))
+  assert.doesNotThrow(() => normalizeConfig({ domains: 'нет', rules: 5 }))
+  assert.doesNotThrow(() => normalizeConfig({ domains: [{ domain: 1, tool: null }] }))
 })
 
-test('renderShort: таблица с экранированием pipe и nix', () => {
-  const out = renderShort(normalizeManifest({
+test('renderShort: экранирование pipe и перевода строки', () => {
+  const out = renderShort({
     domains: [{ domain: 'a|b', tool: 'c\nd', when: 'e' }],
-    nix: { shell: 'nix shell x' },
-  }))
+    nix: { shell: 'nix shell x', persistent: 'pkg in config' },
+  })
   assert.match(out, /\| a\\\|b \| c d \| — \| e \|/)
-  assert.match(out, /Nix: разово `nix shell x`/)
+  assert.match(out, /Nix: разово `nix shell x`, постоянно — `pkg in config`\./)
+})
+
+test('renderShort: пустая таблица даёт подсказку, а не исключение', () => {
+  const out = renderShort({ domains: [], rules: ['r'] })
+  assert.match(out, /Таблица доменов пуста/)
+  assert.match(out, /- r/)
 })
 
 test('renderLong: разделы Nix и установки', () => {
-  const out = renderLong(normalizeManifest(raw))
+  const out = renderLong(raw)
   assert.match(out, /# TOOLS\.md/)
   assert.match(out, /## Nix/)
   assert.match(out, /## Как ставить прочие инструменты/)
@@ -54,7 +61,7 @@ test('renderLong: разделы Nix и установки', () => {
 })
 
 test('renderLong без nix/install не печатает пустые разделы', () => {
-  const out = renderLong(normalizeManifest({ domains: [{ domain: 'a', tool: 'b' }] }))
+  const out = renderLong({ domains: [{ domain: 'a', tool: 'b' }] })
   assert.ok(!out.includes('## Nix'))
   assert.ok(!out.includes('## Как ставить'))
 })

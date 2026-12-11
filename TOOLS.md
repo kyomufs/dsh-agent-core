@@ -1,6 +1,6 @@
 # TOOLS.md — реестр инструментов агента
 
-Источник истины: `manifest.json`. Файл сгенерирован `node scripts/render.mjs`; править манифест, не этот файл.
+Источник истины: конфиг `dsh-agent-core` (Settings → Инструменты). Файл сгенерирован `node scripts/render.mjs` из `lib/defaults.js`; править настройки, а не этот файл.
 
 ## Инструментарий (единый манифест)
 
@@ -40,9 +40,9 @@ Nix: разово `nix shell nixpkgs#{dnsutils,inetutils,openssl,mihomo,nmap,mtr
 
 ## Как ставить прочие инструменты
 
-- **mcp** — MCP-сервер: строка insert в profiles/<profile>/cordis.patch.yml, затем перезапуск dsh
-- **cli** — CLI: nix shell nixpkgs#<pkg> (разово) или пакет в NixOS-конфиге (постоянно)
-- **plugin** — Плагин: bundle в профиль через plugin_manager install_bundle (file:/path или npm-пакет)
+- **MCP-сервер** — строка insert в profiles/<profile>/cordis.patch.yml, затем перезапуск dsh
+- **CLI-пакет** — nix shell nixpkgs#<pkg> (разово) или пакет в ~/.config/nixos-config (постоянно)
+- **Плагин DSH** — bundle в профиль через plugin_manager install_bundle (file:/path или npm-пакет)
 
 ## Чего не делать
 

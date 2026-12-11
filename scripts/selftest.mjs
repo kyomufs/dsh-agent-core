@@ -1,20 +1,19 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join, resolve } from 'node:path'
-import { normalizeManifest, renderShort, renderLong } from '../lib/render.js'
+// Проверяет заводской манифест: обязательные маршруты, бюджет промпта, разделы TOOLS.md.
+import { defaultConfig } from '../lib/defaults.js'
+import { normalizeConfig, renderLong, renderShort } from '../lib/render.js'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const m = normalizeManifest(JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')))
-const short = renderShort(m)
-const long = renderLong(m)
+const cfg = normalizeConfig(defaultConfig())
+const short = renderShort(cfg)
+const long = renderLong(cfg)
 const checks = [
-  [m.rows.length >= 10, 'rows >= 10'],
-  [short.includes('| playwrignt') === false, 'no typo'],
+  [cfg.domains.length >= 10, 'domains >= 10'],
   [short.includes('playwright'), 'browser row'],
   [short.includes('read_image'), 'vision row'],
   [short.includes('nix shell nixpkgs#'), 'nix line'],
+  [short.includes('- Один домен — один инструмент'), 'rules rendered'],
   [long.includes('## Как ставить прочие инструменты'), 'install section'],
+  [long.includes('## Чего не делать'), 'forbidden section'],
   [short.length < 4000, `short budget (${short.length} ch)`],
 ]
 let bad = 0
