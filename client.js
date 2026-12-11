@@ -1,6 +1,7 @@
-// Страница Settings → Инструменты для dsh-agent-core: таблица маршрутов
-// «домен → инструмент», правила, nix и способы установки. Значения пишутся
-// в конфиг профиля через ConfigForms; секция промпта читает их на лету.
+// Страница Settings → Инструменты для dsh-agent-core.
+// Два режима: «Просмотр» — рендер секции ровно в том виде, в каком она уходит
+// в системный промпт; «Редактирование» — YAML конфига плагина. Сохранение идёт
+// через ConfigForms, секция промпта читает конфиг на лету, без перезапуска.
 window.__ModuleLoader__.load({
   id: 'dsh-agent-core',
   factory(require) {
@@ -8,6 +9,10 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const PKG = 'agent-core';
     const FIELDS = ['header', 'rules', 'domains', 'nix', 'install'];
+    const DEFAULT_HEADER = 'Инструментарий (единый манифест)';
+    const NIX_KEYS = ['shell', 'oneoff', 'persistent', 'rule'];
+    const DOMAIN_KEYS = ['domain', 'tool', 'fallback', 'when'];
+    const INSTALL_KEYS = ['name', 'how'];
 
     const colors = {
       text: 'var(--dsw-alias-label-primary, #111827)',
@@ -18,29 +23,16 @@ window.__ModuleLoader__.load({
       danger: 'var(--dsw-alias-danger-fill, #dc2626)',
     };
 
-    const inputStyle = {
-      padding: '6px 8px', borderRadius: 8, fontSize: 13,
-      border: `1px solid ${colors.line}`, background: 'transparent',
-      color: colors.text, width: '100%', boxSizing: 'border-box',
-      fontFamily: 'inherit',
-    };
+    const mono = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
     const styles = {
-      root: { display: 'flex', flexDirection: 'column', gap: 16, color: colors.text },
-      title: { fontSize: 18, margin: 0 },
+      root: { display: 'flex', flexDirection: 'column', gap: 12, color: colors.text },
       card: {
         border: `1px solid ${colors.line}`, background: colors.card, borderRadius: 12,
         padding: 16, display: 'flex', flexDirection: 'column', gap: 10,
       },
       row: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-      field: { display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 140 },
       label: { fontSize: 12, color: colors.muted },
-      domainCard: {
-        border: `1px solid ${colors.line}`, borderRadius: 10, padding: 8,
-        display: 'flex', flexDirection: 'column', gap: 8,
-      },
-      domainGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 },
-      domainIndex: { fontSize: 12, color: colors.muted, fontVariantNumeric: 'tabular-nums', minWidth: 18 },
       btn: {
         padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
         border: `1px solid ${colors.line}`, background: 'transparent', color: colors.text,
@@ -49,9 +41,25 @@ window.__ModuleLoader__.load({
         padding: '7px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
         border: `1px solid ${colors.accent}`, background: colors.accent, color: '#fff',
       },
-      iconBtn: {
-        padding: '2px 6px', borderRadius: 6, cursor: 'pointer', fontSize: 12, lineHeight: 1.4,
-        border: `1px solid ${colors.line}`, background: 'transparent', color: colors.text,
+      tab: {
+        padding: '5px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
+        border: `1px solid ${colors.line}`, background: 'transparent', color: colors.muted,
+      },
+      tabActive: {
+        padding: '5px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13,
+        border: `1px solid ${colors.accent}`, background: 'transparent', color: colors.accent,
+        fontWeight: 600,
+      },
+      pre: {
+        margin: 0, padding: 12, borderRadius: 8, border: `1px solid ${colors.line}`,
+        fontFamily: mono, fontSize: 12, lineHeight: 1.55, whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere', maxHeight: 480, overflow: 'auto',
+      },
+      textarea: {
+        width: '100%', boxSizing: 'border-box', minHeight: 360, padding: 12,
+        borderRadius: 8, border: `1px solid ${colors.line}`, background: 'transparent',
+        color: colors.text, fontFamily: mono, fontSize: 12, lineHeight: 1.55,
+        resize: 'vertical', tabSize: 2,
       },
       muted: { color: colors.muted, fontSize: 12, margin: 0 },
       err: { color: colors.danger, fontSize: 12, margin: 0 },
@@ -60,10 +68,199 @@ window.__ModuleLoader__.load({
         fontSize: 11, padding: '2px 8px', borderRadius: 999,
         border: `1px solid ${colors.line}`, color: colors.muted,
       },
+      code: { fontFamily: mono, fontSize: '0.95em' },
     };
+
+    function text(value) {
+      return value == null ? '' : String(value).trim();
+    }
 
     function str(value, fallback) {
       return typeof value === 'string' && value.trim() !== '' ? value : fallback;
+    }
+
+    // ---- YAML: подмножество под схему конфига ---------------------------------
+
+    function yamlScalar(value) {
+      const s = String(value ?? '');
+      const plain = s !== '' &&
+        !/^\s|\s$/.test(s) &&
+        !/^[-?:,[\]{}#&*!|>'"%@`]/.test(s) &&
+        !/[#]/.test(s) &&
+        !/[\n\r]/.test(s) &&
+        !/: |:$|\s#/.test(s) &&
+        !/^(?:true|false|null|~|[-+]?(?:\d+(?:\.\d+)?|\.\d+))$/i.test(s);
+      if (plain) return s;
+      return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+    }
+
+    function toYaml(cfg) {
+      const value = readValue(cfg);
+      const out = [`header: ${yamlScalar(value.header)}`];
+      out.push('rules:');
+      if (value.rules.length === 0) out[out.length - 1] = 'rules: []';
+      for (const rule of value.rules) out.push(`  - ${yamlScalar(rule)}`);
+      out.push('domains:');
+      if (value.domains.length === 0) out[out.length - 1] = 'domains: []';
+      for (const row of value.domains) {
+        out.push(`  - domain: ${yamlScalar(row.domain)}`);
+        out.push(`    tool: ${yamlScalar(row.tool)}`);
+        out.push(`    fallback: ${yamlScalar(row.fallback)}`);
+        out.push(`    when: ${yamlScalar(row.when)}`);
+      }
+      out.push('nix:');
+      for (const key of NIX_KEYS) out.push(`  ${key}: ${yamlScalar(value.nix[key])}`);
+      out.push('install:');
+      if (value.install.length === 0) out[out.length - 1] = 'install: []';
+      for (const row of value.install) {
+        out.push(`  - name: ${yamlScalar(row.name)}`);
+        out.push(`    how: ${yamlScalar(row.how)}`);
+      }
+      return `${out.join('\n')}\n`;
+    }
+
+    class YamlError extends Error {}
+
+    function stripComment(line) {
+      let quote = null;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (quote) {
+          if (quote === '"' && ch === '\\') { i += 1; continue; }
+          if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") { quote = ch; continue; }
+        if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+      }
+      return line;
+    }
+
+    function indentOf(line) {
+      return line.length - line.trimStart().length;
+    }
+
+    function parseScalar(raw, lineNo) {
+      const s = raw.trim();
+      if (s === '') return '';
+      if (s[0] === '"') {
+        if (!s.endsWith('"') || s.length < 2) throw new YamlError(`строка ${lineNo}: незакрытая двойная кавычка`);
+        return s.slice(1, -1)
+          .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+          .replace(/\\(["\\nt])/g, (_, ch) => (ch === 'n' ? '\n' : ch === 't' ? '\t' : ch));
+      }
+      if (s[0] === "'") {
+        if (!s.endsWith("'") || s.length < 2) throw new YamlError(`строка ${lineNo}: незакрытая одинарная кавычка`);
+        return s.slice(1, -1).replace(/''/g, "'");
+      }
+      if (/^[[{]/.test(s)) throw new YamlError(`строка ${lineNo}: flow-коллекции не поддерживаются — пишите блочным YAML`);
+      return s;
+    }
+
+    function splitKey(piece, lineNo) {
+      const idx = piece.indexOf(':');
+      if (idx <= 0) throw new YamlError(`строка ${lineNo}: ожидалось «ключ: значение»`);
+      const key = piece.slice(0, idx).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new YamlError(`строка ${lineNo}: недопустимый ключ «${key}»`);
+      return [key, piece.slice(idx + 1)];
+    }
+
+    function parseYaml(source) {
+      const lines = String(source ?? '').split(/\r?\n/);
+      const state = { header: undefined, rules: [], domains: [], nix: {}, install: [] };
+      let seen = 0;
+      let i = 0;
+      const nextContent = () => {
+        while (i < lines.length) {
+          const line = stripComment(lines[i]);
+          if (line.trim() !== '') return line;
+          i += 1;
+        }
+        return null;
+      };
+
+      while (i < lines.length) {
+        const line = nextContent();
+        if (line === null) break;
+        const lineNo = i + 1;
+        const indent = indentOf(line);
+        if (indent !== 0) throw new YamlError(`строка ${lineNo}: неожиданный отступ`);
+        const [key, rest] = splitKey(line.trim(), lineNo);
+        seen += 1;
+        i += 1;
+
+        if (key === 'header') {
+          state.header = parseScalar(rest, lineNo);
+          continue;
+        }
+        if (key === 'order') {
+          // order живёт в профиле, а не в config плагина: принимаем строку, но не сохраняем.
+          parseScalar(rest, lineNo);
+          continue;
+        }
+        if (key === 'rules' || key === 'domains' || key === 'install' || key === 'nix') {
+          if (rest.trim() !== '') {
+            if (rest.trim() === '[]' && key !== 'nix') continue;
+            throw new YamlError(`строка ${lineNo}: для «${key}» ожидался блок с отступом или []`);
+          }
+          if (key === 'nix') {
+            while (i < lines.length) {
+              const inner = nextContent();
+              if (inner === null) break;
+              if (indentOf(inner) === 0) break;
+              const innerNo = i + 1;
+              const [nixKey, nixRest] = splitKey(inner.trim(), innerNo);
+              if (!NIX_KEYS.includes(nixKey)) throw new YamlError(`строка ${innerNo}: неизвестный ключ nix «${nixKey}»`);
+              state.nix[nixKey] = parseScalar(nixRest, innerNo);
+              i += 1;
+            }
+            continue;
+          }
+          const allowed = key === 'rules' ? null : key === 'domains' ? DOMAIN_KEYS : INSTALL_KEYS;
+          while (i < lines.length) {
+            const inner = nextContent();
+            if (inner === null) break;
+            const innerNo = i + 1;
+            if (indentOf(inner) === 0) break;
+            const itemText = inner.trim();
+            if (!itemText.startsWith('-')) throw new YamlError(`строка ${innerNo}: ожидался элемент списка «- …»`);
+            const body = itemText.slice(1).trim();
+            i += 1;
+            if (key === 'rules') {
+              state.rules.push(parseScalar(body, innerNo));
+              continue;
+            }
+            const item = {};
+            if (body !== '') {
+              const [field, fieldRest] = splitKey(body, innerNo);
+              if (!allowed.includes(field)) throw new YamlError(`строка ${innerNo}: неизвестное поле «${field}»`);
+              item[field] = parseScalar(fieldRest, innerNo);
+            }
+            while (i < lines.length) {
+              const cont = nextContent();
+              if (cont === null) break;
+              const contNo = i + 1;
+              if (indentOf(cont) <= indent) break;
+              if (cont.trim().startsWith('-')) break;
+              const [field, fieldRest] = splitKey(cont.trim(), contNo);
+              if (!allowed.includes(field)) throw new YamlError(`строка ${contNo}: неизвестное поле «${field}»`);
+              item[field] = parseScalar(fieldRest, contNo);
+              i += 1;
+            }
+            (key === 'domains' ? state.domains : state.install).push(item);
+          }
+          continue;
+        }
+        throw new YamlError(`строка ${lineNo}: неизвестный ключ «${key}»`);
+      }
+      if (seen === 0) throw new YamlError('пустой YAML: ожидались header, domains и остальные ключи');
+      return state;
+    }
+
+    // ---- Рендер: зеркало lib/render.js ---------------------------------------
+
+    function cell(value) {
+      return String(value ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim();
     }
 
     function readValue(value) {
@@ -73,33 +270,57 @@ window.__ModuleLoader__.load({
       const rules = Array.isArray(v.rules) ? v.rules : [];
       const nix = v.nix && typeof v.nix === 'object' ? v.nix : {};
       return {
-        header: str(v.header, 'Инструментарий (единый манифест)'),
-        rules: rules.filter((r) => typeof r === 'string'),
-        domains: domains.map((r) => ({
-          domain: String(r?.domain ?? ''),
-          tool: String(r?.tool ?? ''),
-          fallback: str(r?.fallback, '—'),
-          when: String(r?.when ?? ''),
-        })),
+        header: str(v.header, DEFAULT_HEADER),
+        rules: rules.map(text).filter(Boolean),
+        domains: domains.map((row) => ({
+          domain: text(row?.domain),
+          tool: text(row?.tool),
+          fallback: text(row?.fallback) || '—',
+          when: text(row?.when),
+        })).filter((row) => row.domain && row.tool),
         nix: {
-          shell: String(nix.shell ?? ''),
-          oneoff: String(nix.oneoff ?? ''),
-          persistent: String(nix.persistent ?? ''),
-          rule: String(nix.rule ?? ''),
+          shell: text(nix.shell),
+          oneoff: text(nix.oneoff),
+          persistent: text(nix.persistent),
+          rule: text(nix.rule),
         },
-        install: install.map((r) => ({ name: String(r?.name ?? ''), how: String(r?.how ?? '') })),
+        install: install.map((row) => ({ name: text(row?.name), how: text(row?.how) }))
+          .filter((row) => row.name && row.how),
       };
     }
+
+    function renderText(cfg) {
+      const value = readValue(cfg);
+      const lines = [`## ${value.header}`, '', 'Один домен — один инструмент; fallback называть явно.'];
+      if (value.domains.length) {
+        lines.push('', '| Домен | Инструмент | Fallback | Когда |', '| --- | --- | --- | --- |');
+        for (const row of value.domains) {
+          lines.push(`| ${cell(row.domain)} | ${cell(row.tool)} | ${cell(row.fallback)} | ${cell(row.when)} |`);
+        }
+      } else {
+        lines.push('', '> Таблица доменов пуста: заполните Settings → Инструменты.');
+      }
+      if (value.nix.shell) {
+        lines.push('', `Nix: разово \`${value.nix.shell}\`, постоянно — \`${value.nix.persistent}\`.`);
+      }
+      if (value.rules.length) {
+        lines.push('', 'Правила:');
+        for (const rule of value.rules) lines.push(`- ${rule}`);
+      }
+      return lines.join('\n');
+    }
+
+    // ---- Валидация и запись ---------------------------------------------------
 
     function validate(d) {
       if (!d.header.trim()) return 'Заголовок секции не может быть пустым.';
       if (d.domains.length === 0) return 'Нужен хотя бы один домен: без него агент не получит маршрутов.';
-      for (let i = 0; i < d.domains.length; i++) {
+      for (let i = 0; i < d.domains.length; i += 1) {
         if (!d.domains[i].domain.trim()) return `Домен в строке ${i + 1} пустой.`;
         if (!d.domains[i].tool.trim()) return `Инструмент в строке ${i + 1} пустой.`;
       }
-      if (d.rules.some((r) => !r.trim())) return 'Правило не может быть пустым.';
-      for (let i = 0; i < d.install.length; i++) {
+      if (d.rules.some((rule) => !rule.trim())) return 'Правило не может быть пустым.';
+      for (let i = 0; i < d.install.length; i += 1) {
         if (!d.install[i].name.trim() || !d.install[i].how.trim()) return `Инструкция установки ${i + 1}: заполните оба поля.`;
       }
       return '';
@@ -130,14 +351,17 @@ window.__ModuleLoader__.load({
       ];
     }
 
+    // ---- Страница -------------------------------------------------------------
+
     function ConfigPage(props) {
       const form = props.form;
       const subscribe = React.useCallback((notify) => form.subscribe(notify), [form]);
       const read = React.useCallback(() => form.getSnapshot(), [form]);
       const snapshot = React.useSyncExternalStore(subscribe, read, read);
 
-      const [draft, setDraft] = React.useState(() => readValue(snapshot.value));
-      const [base, setBase] = React.useState(() => JSON.stringify(readValue(snapshot.value)));
+      const [yaml, setYaml] = React.useState(() => toYaml(readValue(snapshot.value)));
+      const [base, setBase] = React.useState(() => toYaml(readValue(snapshot.value)));
+      const [mode, setMode] = React.useState('view');
       const [saving, setSaving] = React.useState(false);
       const [error, setError] = React.useState('');
       const [notice, setNotice] = React.useState('');
@@ -145,15 +369,21 @@ window.__ModuleLoader__.load({
 
       React.useEffect(() => {
         if (snapshot.status !== 'ready') return;
-        const next = readValue(snapshot.value);
-        const nextJson = JSON.stringify(next);
-        const fresh = forceSync.current || JSON.stringify(draft) === base;
+        const nextYaml = toYaml(readValue(snapshot.value));
+        if (forceSync.current || yaml === base) setYaml(nextYaml);
         forceSync.current = false;
-        if (fresh) setDraft(next);
-        setBase(nextJson);
-        // draft/base намеренно не в deps: иначе эффект зациклится на своём setDraft.
+        setBase(nextYaml);
+        // yaml/base намеренно не в deps: иначе эффект зациклится на своём setYaml.
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [snapshot.status, snapshot.revision]);
+
+      const parsed = React.useMemo(() => {
+        try {
+          return { ok: true, value: readValue(parseYaml(yaml)) };
+        } catch (e) {
+          return { ok: false, error: String(e?.message ?? e) };
+        }
+      }, [yaml]);
 
       if (snapshot.status === 'unavailable') {
         return h('p', { style: styles.err }, 'Профиль не публикует секцию agent-core.');
@@ -162,23 +392,17 @@ window.__ModuleLoader__.load({
         return h('p', { style: styles.muted }, 'Чтение настроек…');
       }
 
-      const dirty = JSON.stringify(draft) !== base;
-      const invalid = validate(draft);
+      const dirty = yaml !== base;
+      const invalid = parsed.ok ? validate(parsed.value) : '';
       const locked = saving || !snapshot.writable;
 
-      const apply = (next) => {
-        setError('');
-        setNotice('');
-        setDraft(next);
-      };
-
       const save = async () => {
-        if (locked) return;
-        const problem = validate(draft);
+        if (locked || !parsed.ok) return;
+        const problem = validate(parsed.value);
         if (problem) { setError(problem); return; }
         setSaving(true); setError(''); setNotice('');
         try {
-          const ok = await form.mutate(toOps(draft));
+          const ok = await form.mutate(toOps(parsed.value));
           if (!ok) { setError('Хост отклонил конфиг: проверьте значения.'); return; }
           forceSync.current = true;
           setNotice('Сохранено: агент получит обновлённый манифест на следующем шаге.');
@@ -204,105 +428,48 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const setDomain = (i, key, value) => apply({
-        ...draft,
-        domains: draft.domains.map((r, j) => (j === i ? { ...r, [key]: value } : r)),
-      });
-      const addDomain = () => apply({
-        ...draft,
-        domains: [...draft.domains, { domain: '', tool: '', fallback: '—', when: '' }],
-      });
-      const removeDomain = (i) => apply({
-        ...draft,
-        domains: draft.domains.filter((_, j) => j !== i),
-      });
-      const moveDomain = (i, delta) => {
-        const j = i + delta;
-        if (j < 0 || j >= draft.domains.length) return;
-        const rows = draft.domains.slice();
-        const tmp = rows[i];
-        rows[i] = rows[j];
-        rows[j] = tmp;
-        apply({ ...draft, domains: rows });
-      };
-      const setInstall = (i, key, value) => apply({
-        ...draft,
-        install: draft.install.map((r, j) => (j === i ? { ...r, [key]: value } : r)),
-      });
-      const addInstall = () => apply({ ...draft, install: [...draft.install, { name: '', how: '' }] });
-      const removeInstall = (i) => apply({ ...draft, install: draft.install.filter((_, j) => j !== i) });
-      const setNix = (key, value) => apply({ ...draft, nix: { ...draft.nix, [key]: value } });
+      const tab = (id, label) => h('button', {
+        type: 'button',
+        style: mode === id ? styles.tabActive : styles.tab,
+        'aria-pressed': mode === id,
+        onClick: () => { setError(''); setNotice(''); setMode(id); },
+      }, label);
 
-      const textInput = (value, onChange, extra) => h('input', {
-        type: 'text', style: { ...inputStyle, ...(extra?.style ?? {}) }, value, disabled: locked,
-        'aria-label': extra?.label, placeholder: extra?.placeholder, title: value,
-        onChange: (e) => onChange(e.target.value),
-      });
+      const body = mode === 'view'
+        ? (parsed.ok
+          ? h('pre', { style: styles.pre, 'aria-label': 'Рендер манифеста' }, renderText(parsed.value))
+          : h('p', { style: styles.err, role: 'alert' }, `YAML не разобран: ${parsed.error}`))
+        : h('textarea', {
+          style: styles.textarea,
+          value: yaml,
+          spellCheck: false,
+          disabled: !snapshot.writable,
+          'aria-label': 'YAML конфига',
+          onChange: (e) => { setYaml(e.target.value); setError(''); setNotice(''); },
+        });
 
-      const domainRow = (row, i) => h('div', { key: `domain-${i}`, style: styles.domainCard },
-        h('div', { style: styles.row },
-          h('span', { style: styles.domainIndex }, String(i + 1)),
-          h('span', { style: { flex: 1 } }),
-          h('button', { type: 'button', style: styles.iconBtn, disabled: locked || i === 0, title: 'Выше', onClick: () => moveDomain(i, -1) }, '↑'),
-          h('button', { type: 'button', style: styles.iconBtn, disabled: locked || i === draft.domains.length - 1, title: 'Ниже', onClick: () => moveDomain(i, 1) }, '↓'),
-          h('button', { type: 'button', style: styles.iconBtn, disabled: locked, title: 'Удалить', onClick: () => removeDomain(i) }, '×')),
-        h('div', { style: styles.domainGrid },
-          textInput(row.domain, (v) => setDomain(i, 'domain', v), { label: `Домен ${i + 1}`, placeholder: 'Домен' }),
-          textInput(row.tool, (v) => setDomain(i, 'tool', v), { label: `Инструмент ${i + 1}`, placeholder: 'Инструмент' }),
-          textInput(row.fallback, (v) => setDomain(i, 'fallback', v), { label: `Fallback ${i + 1}`, placeholder: 'Fallback' }),
-          textInput(row.when, (v) => setDomain(i, 'when', v), { label: `Когда ${i + 1}`, placeholder: 'Когда' })));
-
-      const installRow = (row, i) => h('div', { key: `install-${i}`, style: styles.row },
-        textInput(row.name, (v) => setInstall(i, 'name', v), { label: `Название ${i + 1}`, style: { flex: '0 0 180px', width: 180 }, placeholder: 'MCP-сервер' }),
-        textInput(row.how, (v) => setInstall(i, 'how', v), { label: `Способ ${i + 1}`, style: { flex: 1 } }),
-        h('button', { type: 'button', style: styles.iconBtn, disabled: locked, title: 'Удалить', onClick: () => removeInstall(i) }, '×'));
-
-      const nixField = (label, key) => h('label', { style: styles.field },
-        h('span', { style: styles.label }, label),
-        textInput(draft.nix[key], (v) => setNix(key, v), { label }));
-
-      return h('section', { style: styles.root, 'aria-label': 'agent-core settings' },
-        h('div', { style: styles.row },
-          h('h2', { style: styles.title }, 'Инструменты'),
-          h('span', { style: styles.badge }, 'agent-core'),
-          h('span', { style: { flex: 1, display: 'flex', justifyContent: 'flex-end', gap: 8 } },
-            h('button', { type: 'button', style: styles.btn, disabled: locked || !dirty, onClick: reset }, 'Сбросить'),
-            h('button', { type: 'button', style: styles.primary, disabled: locked || !dirty || Boolean(invalid), onClick: save },
-              saving ? 'Сохранение…' : 'Сохранить'))),
-        h('p', { style: styles.muted },
-          'Таблица попадает в системный промпт каждого агента (секция agent-core:manifest, order 18000). ',
-          'Правки применяются к следующему шагу без перезапуска.'),
-        h('div', { style: styles.card },
-          h('label', { style: styles.field },
-            h('span', { style: styles.label }, 'Заголовок секции'),
-            textInput(draft.header, (v) => apply({ ...draft, header: v }), { label: 'Заголовок секции' }))),
+      return h('div', { style: styles.root },
         h('div', { style: styles.card },
           h('div', { style: styles.row },
-            h('span', { style: styles.label }, `Маршруты: ${draft.domains.length}`),
+            tab('view', 'Просмотр'),
+            tab('edit', 'Редактирование'),
             h('span', { style: { flex: 1 } }),
-            h('button', { type: 'button', style: styles.btn, disabled: locked, onClick: addDomain }, '+ домен')),
-          draft.domains.map(domainRow)),
-        h('div', { style: styles.card },
-          h('label', { style: styles.field },
-            h('span', { style: styles.label }, 'Правила (по одному в строке)'),
-            h('textarea', {
-              rows: 5, style: { ...inputStyle, resize: 'vertical' }, value: draft.rules.join('\n'), disabled: locked,
-              onChange: (e) => apply({ ...draft, rules: e.target.value.split('\n') }),
-            }))),
-        h('div', { style: styles.card },
-          h('span', { style: styles.label }, 'Nix'),
-          h('div', { style: styles.row }, nixField('Разовый набор', 'shell'), nixField('Один пакет', 'oneoff')),
-          h('div', { style: styles.row }, nixField('Постоянно', 'persistent'), nixField('Правило', 'rule'))),
-        h('div', { style: styles.card },
-          h('div', { style: styles.row },
-            h('span', { style: styles.label }, `Как ставить прочие инструменты: ${draft.install.length}`),
-            h('span', { style: { flex: 1 } }),
-            h('button', { type: 'button', style: styles.btn, disabled: locked, onClick: addInstall }, '+ строка')),
-          draft.install.map(installRow)),
-        invalid && dirty ? h('p', { style: styles.err, role: 'alert' }, invalid) : null,
-        error ? h('p', { style: styles.err, role: 'alert' }, error) : null,
-        notice ? h('p', { style: styles.ok }, notice) : null,
-        !snapshot.writable ? h('p', { style: styles.muted }, 'Документ конфигурации только для чтения.') : null);
+            h('span', { style: styles.badge }, dirty ? 'не сохранено' : 'сохранено'),
+            h('button', { type: 'button', style: styles.btn, disabled: locked, onClick: reset }, 'Сбросить'),
+            h('button', {
+              type: 'button', style: styles.primary,
+              disabled: locked || mode !== 'edit' || !dirty || !parsed.ok,
+              onClick: save,
+            }, saving ? 'Сохранение…' : 'Сохранить')),
+          h('p', { style: styles.muted },
+            'Просмотр показывает секцию промпта ровно как её увидит агент. Редактирование — YAML конфига; ',
+            'правки применяются к следующему шагу, перезапуск не нужен.'),
+          body,
+          mode === 'edit' && !parsed.ok ? h('p', { style: styles.err, role: 'alert' }, parsed.error) : null,
+          invalid && dirty && parsed.ok ? h('p', { style: styles.err, role: 'alert' }, invalid) : null,
+          error ? h('p', { style: styles.err, role: 'alert' }, error) : null,
+          notice ? h('p', { style: styles.ok }, notice) : null,
+          !snapshot.writable ? h('p', { style: styles.muted }, 'Документ конфигурации только для чтения.') : null));
     }
 
     function AgentCoreIcon(props) {
@@ -331,6 +498,7 @@ window.__ModuleLoader__.load({
           };
         }), 'dsh-agent-core:settings');
       },
+      __test: { parseYaml, toYaml, readValue, renderText, validate },
     };
   },
 });
