@@ -69,6 +69,53 @@ window.__ModuleLoader__.load({
         border: `1px solid ${colors.line}`, color: colors.muted,
       },
       code: { fontFamily: mono, fontSize: '0.95em' },
+      viewTitle: { margin: 0, fontSize: 18, lineHeight: 1.3, fontWeight: 600 },
+      viewIntro: { margin: 0, fontSize: 13, color: colors.muted, lineHeight: 1.5 },
+      sectionHead: {
+        display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 6,
+        fontSize: 12, fontWeight: 600, letterSpacing: '0.02em', textTransform: 'uppercase', color: colors.muted,
+      },
+      count: { fontWeight: 400, letterSpacing: 0, textTransform: 'none' },
+      tableWrap: { overflowX: 'auto', border: `1px solid ${colors.line}`, borderRadius: 10 },
+      table: { width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 13, lineHeight: 1.5 },
+      th: {
+        textAlign: 'left', verticalAlign: 'top', padding: '8px 10px', fontSize: 11,
+        fontWeight: 600, letterSpacing: '0.03em', textTransform: 'uppercase', color: colors.muted,
+        borderBottom: `1px solid ${colors.line}`, background: 'rgba(127,127,127,0.10)',
+      },
+      td: {
+        verticalAlign: 'top', padding: '9px 10px', borderTop: `1px solid ${colors.line}`,
+        overflowWrap: 'anywhere', wordBreak: 'break-word',
+      },
+      tdMuted: { color: colors.muted },
+      cellTool: { fontFamily: mono, fontSize: 12, overflowWrap: 'anywhere' },
+      nixRow: { display: 'grid', gridTemplateColumns: '120px minmax(0, 1fr)', gap: 10, alignItems: 'baseline' },
+      nixLabel: { fontSize: 12, color: colors.muted },
+      nixCode: {
+        fontFamily: mono, fontSize: 12, background: 'rgba(127,127,127,0.08)',
+        borderRadius: 6, padding: '3px 7px', overflowWrap: 'anywhere',
+      },
+      domainList: { border: `1px solid ${colors.line}`, borderRadius: 10, overflow: 'hidden' },
+      domainCard: {
+        padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 4,
+        borderTop: `1px solid ${colors.line}`,
+      },
+      domainHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
+      domainName: { fontSize: 14, fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' },
+      toolChip: {
+        fontFamily: mono, fontSize: 11.5, lineHeight: 1.5, padding: '1px 6px', borderRadius: 6,
+        background: 'rgba(127,127,127,0.10)', maxWidth: '62%', textAlign: 'right',
+        overflowWrap: 'anywhere', flexShrink: 0,
+      },
+      metaLine: { display: 'grid', gridTemplateColumns: '56px minmax(0, 1fr)', gap: 8, alignItems: 'baseline' },
+      metaLabel: { fontSize: 11, color: colors.muted, letterSpacing: '0.02em' },
+      metaValue: { fontSize: 12.5, lineHeight: 1.5, overflowWrap: 'anywhere' },
+      rules: { margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, lineHeight: 1.5 },
+      installName: { fontFamily: mono, fontSize: 12, fontWeight: 600 },
+      empty: {
+        border: `1px dashed ${colors.line}`, borderRadius: 10, padding: 12,
+        fontSize: 13, color: colors.muted, lineHeight: 1.5,
+      },
     };
 
     function text(value) {
@@ -310,6 +357,73 @@ window.__ModuleLoader__.load({
       return lines.join('\n');
     }
 
+    // ---- Рендер секции для просмотра ------------------------------------------
+
+    function renderSection(value) {
+      const nodes = [
+        h('h2', { key: 'title', style: styles.viewTitle }, value.header),
+        h('p', { key: 'intro', style: styles.viewIntro },
+          'Один домен — один инструмент; fallback называть явно.'),
+        h('div', { key: 'domains-head', style: styles.sectionHead },
+          'Домены',
+          h('span', { style: styles.count }, `· ${value.domains.length}`)),
+      ];
+
+      if (value.domains.length === 0) {
+        nodes.push(h('div', { key: 'domains-empty', style: styles.empty },
+          'Таблица доменов пуста. Заполните её в режиме «Редактирование» или сбросьте значения.'));
+      } else {
+        nodes.push(h('div', { key: 'domains-list', style: styles.domainList },
+          value.domains.map((row, index) => h('div', { key: `d${index}`, style: styles.domainCard },
+            h('div', { style: styles.domainHead },
+              h('span', { style: styles.domainName }, row.domain),
+              h('code', { style: styles.toolChip, title: row.tool }, row.tool)),
+            h('div', { style: styles.metaLine },
+              h('span', { style: styles.metaLabel }, 'fallback'),
+              h('span', { style: styles.metaValue }, row.fallback)),
+            h('div', { style: styles.metaLine },
+              h('span', { style: styles.metaLabel }, 'когда'),
+              h('span', { style: styles.metaValue }, row.when || '—'))))));
+      }
+
+      if (value.nix.shell || value.nix.oneoff || value.nix.persistent || value.nix.rule) {
+        nodes.push(h('div', { key: 'nix-head', style: styles.sectionHead }, 'Nix'));
+        const nixRows = [
+          ['разово', value.nix.shell],
+          ['пакет', value.nix.oneoff],
+          ['постоянно', value.nix.persistent],
+          ['правило', value.nix.rule],
+        ].filter(([, textValue]) => textValue);
+        nodes.push(h('div', { key: 'nix', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+          nixRows.map(([label, textValue]) => h('div', { key: label, style: styles.nixRow },
+            h('span', { style: styles.nixLabel }, label),
+            h('code', { style: styles.nixCode }, textValue)))));
+      }
+
+      if (value.rules.length) {
+        nodes.push(h('div', { key: 'rules-head', style: styles.sectionHead },
+          'Правила',
+          h('span', { style: styles.count }, `· ${value.rules.length}`)));
+        nodes.push(h('ol', { key: 'rules', style: styles.rules },
+          value.rules.map((rule, index) => h('li', { key: `r${index}` }, rule))));
+      }
+
+      if (value.install.length) {
+        nodes.push(h('div', { key: 'install-head', style: styles.sectionHead },
+          'Установка',
+          h('span', { style: styles.count }, `· ${value.install.length}`)));
+        nodes.push(h('div', { key: 'install', style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+          value.install.map((row, index) => h('div', {
+            key: `i${index}`,
+            style: { display: 'grid', gridTemplateColumns: '150px minmax(0, 1fr)', gap: 10, alignItems: 'baseline' },
+          },
+          h('span', { style: styles.installName }, row.name),
+          h('span', { style: { fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' } }, row.how)))));
+      }
+
+      return nodes;
+    }
+
     // ---- Валидация и запись ---------------------------------------------------
 
     function validate(d) {
@@ -437,7 +551,8 @@ window.__ModuleLoader__.load({
 
       const body = mode === 'view'
         ? (parsed.ok
-          ? h('pre', { style: styles.pre, 'aria-label': 'Рендер манифеста' }, renderText(parsed.value))
+          ? h('article', { style: { display: 'flex', flexDirection: 'column', gap: 10 }, 'aria-label': 'Рендер манифеста' },
+            renderSection(parsed.value))
           : h('p', { style: styles.err, role: 'alert' }, `YAML не разобран: ${parsed.error}`))
         : h('textarea', {
           style: styles.textarea,
@@ -461,9 +576,10 @@ window.__ModuleLoader__.load({
               disabled: locked || mode !== 'edit' || !dirty || !parsed.ok,
               onClick: save,
             }, saving ? 'Сохранение…' : 'Сохранить')),
-          h('p', { style: styles.muted },
-            'Просмотр показывает секцию промпта ровно как её увидит агент. Редактирование — YAML конфига; ',
-            'правки применяются к следующему шагу, перезапуск не нужен.'),
+          mode === 'edit'
+            ? h('p', { style: styles.muted },
+              'YAML конфига плагина. Правки применяются к следующему шагу, перезапуск не нужен.')
+            : null,
           body,
           mode === 'edit' && !parsed.ok ? h('p', { style: styles.err, role: 'alert' }, parsed.error) : null,
           invalid && dirty && parsed.ok ? h('p', { style: styles.err, role: 'alert' }, invalid) : null,
