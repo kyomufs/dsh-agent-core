@@ -1,13 +1,13 @@
-// Страница Settings → Инструменты для dsh-agent-core.
+// Страница Settings → Инструменты для dsh-toolmap.
 // Два режима: «Просмотр» — рендер секции ровно в том виде, в каком она уходит
 // в системный промпт; «Редактирование» — YAML конфига плагина. Сохранение идёт
 // через ConfigForms, секция промпта читает конфиг на лету, без перезапуска.
 window.__ModuleLoader__.load({
-  id: 'dsh-agent-core',
+  id: 'dsh-toolmap',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const PKG = 'agent-core';
+    const PKG = 'toolmap';
     const FIELDS = ['header', 'rules', 'domains', 'nix', 'install'];
     const DEFAULT_HEADER = 'Инструментарий (единый манифест)';
     const NIX_KEYS = ['shell', 'oneoff', 'persistent', 'rule'];
@@ -480,6 +480,8 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState('');
       const [notice, setNotice] = React.useState('');
       const forceSync = React.useRef(false);
+      const [probe, setProbe] = React.useState(null);
+      const [probing, setProbing] = React.useState(false);
 
       React.useEffect(() => {
         if (snapshot.status !== 'ready') return;
@@ -500,7 +502,7 @@ window.__ModuleLoader__.load({
       }, [yaml]);
 
       if (snapshot.status === 'unavailable') {
-        return h('p', { style: styles.err }, 'Профиль не публикует секцию agent-core.');
+        return h('p', { style: styles.err }, 'Профиль не публикует секцию toolmap.');
       }
       if (snapshot.status === 'loading') {
         return h('p', { style: styles.muted }, 'Чтение настроек…');
@@ -542,6 +544,25 @@ window.__ModuleLoader__.load({
         }
       };
 
+      // Спрашиваем хост, а не свой рендер: доказательством считается только
+      // настоящая сборка системного промпта.
+      const runProbe = async () => {
+        setProbing(true); setProbe(null);
+        try {
+          const res = await fetch('/toolmap/probe', { headers: { accept: 'application/json' } });
+          const data = await res.json();
+          if (!data || data.ok !== true) {
+            setProbe({ ok: false, describe: data?.error ?? `Хост ответил HTTP ${res.status}.` });
+          } else {
+            setProbe({ ok: true, present: data.present, describe: data.describe });
+          }
+        } catch (e) {
+          setProbe({ ok: false, describe: `Проба не дошла до хоста: ${String(e?.message ?? e)}` });
+        } finally {
+          setProbing(false);
+        }
+      };
+
       const tab = (id, label) => h('button', {
         type: 'button',
         style: mode === id ? styles.tabActive : styles.tab,
@@ -568,6 +589,9 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.row },
             tab('view', 'Просмотр'),
             tab('edit', 'Редактирование'),
+            h('button', {
+              type: 'button', style: styles.btn, disabled: probing, onClick: runProbe,
+            }, probing ? 'Проверка…' : 'Проверить в промпте'),
             h('span', { style: { flex: 1 } }),
             h('span', { style: styles.badge }, dirty ? 'не сохранено' : 'сохранено'),
             h('button', { type: 'button', style: styles.btn, disabled: locked, onClick: reset }, 'Сбросить'),
@@ -581,6 +605,10 @@ window.__ModuleLoader__.load({
               'YAML конфига плагина. Правки применяются к следующему шагу, перезапуск не нужен.')
             : null,
           body,
+          probe ? h('p', {
+            style: probe.ok && probe.present ? styles.ok : styles.err,
+            role: 'status',
+          }, probe.describe) : null,
           mode === 'edit' && !parsed.ok ? h('p', { style: styles.err, role: 'alert' }, parsed.error) : null,
           invalid && dirty && parsed.ok ? h('p', { style: styles.err, role: 'alert' }, invalid) : null,
           error ? h('p', { style: styles.err, role: 'alert' }, error) : null,
@@ -602,17 +630,17 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.configForms.whileServed([PKG], () => {
           const disposeSection = ctx.slots.inject('settings.section', () => ctx.slots.register({
-            name: 'settings.section', id: 'agent-core', order: 14, label: 'Инструменты',
+            name: 'settings.section', id: 'toolmap', order: 14, label: 'Инструменты',
             inject: () => ({ form: ctx.configForms.get(PKG) }),
           }, ConfigPage));
           const disposeIcon = ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
-            name: 'settings.section.icon', id: 'agent-core', order: 14, label: 'Инструменты',
+            name: 'settings.section.icon', id: 'toolmap', order: 14, label: 'Инструменты',
           }, AgentCoreIcon));
           return () => {
             disposeIcon();
             disposeSection();
           };
-        }), 'dsh-agent-core:settings');
+        }), 'dsh-toolmap:settings');
       },
       __test: { parseYaml, toYaml, readValue, renderText, validate },
     };

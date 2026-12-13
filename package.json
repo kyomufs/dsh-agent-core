@@ -1,9 +1,9 @@
 {
-  "name": "dsh-agent-core",
-  "version": "0.2.0",
+  "name": "dsh-toolmap",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "DSH: манифест инструментов в системном промпте с редактированием в Settings → Инструменты",
+  "description": "DSH: манифест инструментов в системном промпте, редактирование в Settings → Инструменты и проба GET /toolmap/probe",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
@@ -14,12 +14,15 @@
     "scripts",
     "client.js",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "TOOLS.md"
   ],
   "scripts": {
     "render": "node scripts/render.mjs",
     "selftest": "node scripts/selftest.mjs",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "selfcheck": "node scripts/selfcheck.mjs"
   },
   "dsh": {
     "bundle": {
@@ -34,5 +37,13 @@
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "~3.19.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kyomufs/dsh-toolmap.git"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.4.0"
   }
 }

@@ -9,7 +9,7 @@ const long = renderLong(cfg)
 const checks = [
   [cfg.domains.length >= 10, 'domains >= 10'],
   [short.includes('playwright'), 'browser row'],
-  [short.includes('read_image'), 'vision row'],
+  [short.includes('readimage'), 'vision row'],
   [short.includes('nix shell nixpkgs#'), 'nix line'],
   [short.includes('- Один домен — один инструмент'), 'rules rendered'],
   [long.includes('## Как ставить прочие инструменты'), 'install section'],

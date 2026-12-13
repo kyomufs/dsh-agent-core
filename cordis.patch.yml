@@ -1,4 +1,4 @@
 - insert:
-    - id: agent-core
-      name: dsh-agent-core
-      inject: [ systemPrompt ]
+    - id: toolmap
+      name: dsh-toolmap
+      inject: [ systemPrompt, webServer ]

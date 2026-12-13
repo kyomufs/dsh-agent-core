@@ -1,6 +1,6 @@
 # TOOLS.md — реестр инструментов агента
 
-Источник истины: конфиг `dsh-agent-core` (Settings → Инструменты). Файл сгенерирован `node scripts/render.mjs` из `lib/defaults.js`; править настройки, а не этот файл.
+Источник истины: конфиг `dsh-toolmap` (Settings → Инструменты). Файл сгенерирован `node scripts/render.mjs` из `lib/defaults.js`; править настройки, а не этот файл.
 
 ## Инструментарий (единый манифест)
 
@@ -19,7 +19,7 @@
 | Правила стека | skill_tool | mcp__open-websearch__search + официальные доки | API фреймворка, дисциплина языка |
 | Офисные документы | mcp__officecli__officecli | mcp__markitdown__convert_to_markdown | docx, xlsx, pptx |
 | LSP | lsp_* (если включён) | bash <компилятор> --check | диагностика, символы, формат |
-| Subagent | subagent_tool / subagentfork | сам, если ≤3 шагов | >5 источников, независимая ветка работы |
+| Subagent | subagent | сам, если ≤3 шагов | >5 источников, независимая ветка работы |
 | Многораундовая цель | create_goal / update_goal | todo_write | работа переживает один ответ |
 | План | todo_write | — | ≥3 шага, нужен видимый прогресс |
 
