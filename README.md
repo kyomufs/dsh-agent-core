@@ -1,43 +1,43 @@
 # dsh-toolmap
 
-Манифест инструментов для DSH: одна секция системного промпта «домен → инструмент → fallback → когда» плюс правила, nix и способы установки. Редактируется в **Settings → Инструменты** без перезапуска.
+Tool manifest for DSH: one system-prompt section mapping "domain → tool → fallback → when", plus rules, Nix commands and installation notes. Edited in **Settings → Tools → ToolMap** without a restart.
 
-## Что делает
+## What it does
 
-- Регистрирует секцию `toolmap:manifest` (order 18000) в системном промпте каждого агента.
-- Читает конфиг на каждой сборке промпта: правка в Settings применяется к следующему шагу.
-- Держит один источник истины вместо копий в `AGENTS.md` и `TOOLS.md`.
+- Registers the `toolmap:manifest` section (order 18000) in every agent's system prompt.
+- Reads config on every prompt assembly: a Settings change applies on the next step.
+- Keeps one source of truth instead of copies in `AGENTS.md` and `TOOLS.md`.
 
-Плагин ничего не исполняет и не проверяет доступность инструментов — это только политика выбора.
+The plugin executes nothing and probes no tools — it is a selection policy only.
 
-## Конфиг
+## Config
 
-Схема — `lib/schema.js`, заводские значения — `lib/defaults.js`. Все поля, кроме `order`, помечены `volatile`.
+Schema: `lib/schema.js`; defaults: `lib/defaults.js`. All fields except `order` are `volatile`.
 
-| Поле | Тип | Смысл |
+| Field | Type | Meaning |
 | --- | --- | --- |
-| `header` | string | заголовок секции |
-| `order` | number | позиция в промпте, по умолчанию 18000 |
-| `rules` | string[] | правила под таблицей |
-| `domains` | `{domain, tool, fallback, when}[]` | маршруты |
-| `nix` | `{shell, oneoff, persistent, rule}` | nix-команды |
-| `install` | `{name, how}[]` | как ставить MCP, CLI, плагины |
+| `header` | string | section header |
+| `order` | number | prompt position, default 18000 |
+| `rules` | string[] | rules below the table |
+| `domains` | `{domain, tool, fallback, when}[]` | routes |
+| `nix` | `{shell, oneoff, persistent, rule}` | Nix commands |
+| `install` | `{name, how}[]` | how to install MCP servers, CLIs and plugins |
 
-Правки пользователя живут в конфиге профиля (`profiles/<profile>/`), а не в пакете. «Сбросить» в GUI снимает override и возвращает заводские значения.
+User edits live in the profile config (`profiles/<profile>/`), not in the package. "Reset" in the GUI removes the override and restores the factory defaults.
 
-## Settings → Инструменты
+## Settings → Tools → ToolMap
 
-Страница `client.js` (order 14) даёт:
+The `client.js` page (order 14) provides:
 
-- таблицу маршрутов: правка, добавление, удаление, порядок стрелками;
-- правила одним текстом, по строке на правило;
-- поля nix;
-- строки «как ставить прочие инструменты»;
-- «Сохранить» / «Сбросить», признак несохранённых правок и ошибки хоста.
+- a route table: edit, add, remove and reorder with arrows;
+- rules as one textarea, one rule per line;
+- Nix fields;
+- "how to install other tools" rows;
+- Save / Reset, an unsaved-changes badge and host errors.
 
-Запись идёт одной атомарной мутацией через ConfigForms; валидация повторяется на клиенте и схемой на хосте.
+Writes go through one atomic ConfigForms mutation; validation runs on the client and again through the host schema.
 
-## Установка
+## Installation
 
 ```yaml
 - insert:
@@ -46,34 +46,34 @@
       inject: [ systemPrompt, webServer ]
 ```
 
-Пакет в профиле: `github:kyomufs/dsh-toolmap#<sha>`. Клиентская половина подключается по `dsh.client` из `package.json`.
+Profile package: `github:kyomufs/dsh-toolmap#<sha>`. The client half is wired through `dsh.client` in `package.json`.
 
-## Проба: дошла ли секция
+## Probe: did the section reach the prompt?
 
-Правка конфига и наличие строки в GUI ещё не значат, что секция попала в промпт модели: пресет с `complete: true` заменяет собой все секции сразу. Кнопка **Проверить в промпте** (или `GET /toolmap/probe`) собирает настоящий системный промпт и отвечает фактами:
+Editing config and seeing the row in the GUI does not prove the section reached the model's prompt: a preset with `complete: true` replaces all sections at once. The **Check in prompt** button (or `GET /toolmap/probe`) assembles the real system prompt and answers with facts:
 
 ```json
-{ "ok": true, "present": true, "position": 13, "total": 23, "chars": 1820, "describe": "Секция в сборке: 1820 симв., 6% текста промпта, позиция 13 из 23." }
+{ "ok": true, "present": true, "position": 13, "total": 23, "chars": 1820, "describe": "Section present: 1820 chars, 6% of prompt text, position 13 of 23." }
 ```
 
-- `present: false, frozenByComplete: true` — промпт собран из одной секции с `complete: true`, наша вытеснена.
-- `present: false` при `total > 1` — секция не зарегистрирована или плагин не загружен.
+- `present: false, frozenByComplete: true` — the prompt was assembled from one section with `complete: true`; ours was displaced.
+- `present: false` with `total > 1` — the section is not registered or the plugin is not loaded.
 
-Маршрут отвечает `cache-control: no-store` и не читает тело запроса.
+The route responds with `cache-control: no-store` and does not read the request body.
 
-## Проверки
+## Checks
 
 ```sh
-node --test test/*.test.js   # схема, рендер, регистрация секции, проба
-node scripts/selftest.mjs    # бюджет промпта и обязательные маршруты
-node scripts/selfcheck.mjs   # 6 проверок с доказательством, включая новейший лог сессии
-node scripts/render.mjs      # пересобрать TOOLS.md из lib/defaults.js
+node --test test/*.test.js   # schema, render, section registration, probe
+node scripts/selftest.mjs    # prompt budget and required routes
+node scripts/selfcheck.mjs   # six evidence checks, including the newest session log
+node scripts/render.mjs      # rebuild TOOLS.md from lib/defaults.js
 ```
 
-`selfcheck` завершается кодом 1 при любом провале и печатает факт рядом с каждой проверкой: длину секции, число доменов, число вхождений заголовка в лог сессии.
+`selfcheck` exits 1 on any failure and prints the fact next to each check: section length, domain count, and header occurrences in the session log.
 
-## Совместимость и лицензия
+## Compatibility and license
 
-`engines.dsh: >=0.2.2-rc.1 <0.4.0`. Лицензия MIT, см. `LICENSE`.
+`engines.dsh: >=0.2.2-rc.1 <0.4.0`. MIT license, see `LICENSE`.
 
-`TOOLS.md` — снимок заводских значений для чтения человеком; источник истины — конфиг плагина.
+`TOOLS.md` is a human-readable snapshot of the defaults; the plugin config is the source of truth.

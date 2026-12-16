@@ -21,28 +21,28 @@ function mount(config) {
   return { section, routes }
 }
 
-test('apply: регистрирует секцию с order из конфига', () => {
+test('apply: registers the section with the configured order', () => {
   const { section } = mount(Config({ order: 12345 }))
   assert.equal(section.name, 'toolmap:manifest')
   assert.equal(section.order, 12345)
   assert.equal(section.interpolate, false)
 })
 
-test('apply: текст секции собирается из живого конфига', () => {
+test('apply: section text is built from the live config', () => {
   const { section } = mount(Config({}))
   const text = section.text()
-  assert.match(text, /## Инструментарий \(единый манифест\)/)
-  assert.match(text, /\| Браузер \| mcp__playwright__browser_\* \|/)
-  assert.match(text, /Nix: разово `nix shell nixpkgs#/)
+  assert.match(text, /## Tooling manifest/)
+  assert.match(text, /\| Browser \| mcp__playwright__browser_\* \|/)
+  assert.match(text, /Nix: one-off `nix shell nixpkgs#/)
   assert.match(text, /mcp__open-websearch__search/)
 })
 
-test('apply: текст не бросает на пустом списке доменов', () => {
+test('apply: empty domain list does not throw', () => {
   const { section } = mount(Config({ domains: [] }))
-  assert.match(section.text(), /Таблица доменов пуста/)
+  assert.match(section.text(), /Domain table is empty/)
 })
 
-test('apply: проба висит на точном пути /toolmap/probe и не кешируется', async () => {
+test('apply: probe is mounted on the exact /toolmap/probe route and is not cached', async () => {
   const { routes } = mount(Config({}))
   assert.equal(routes.length, 1)
   assert.equal(routes[0].kind, 'exact')
@@ -53,5 +53,5 @@ test('apply: проба висит на точном пути /toolmap/probe и 
   const body = await response.json()
   assert.equal(body.ok, true)
   assert.equal(body.present, false)
-  assert.match(body.describe, /без toolmap:manifest/)
+  assert.match(body.describe, /without toolmap:manifest/)
 })

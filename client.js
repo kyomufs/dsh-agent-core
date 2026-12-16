@@ -1,7 +1,7 @@
-// Страница Settings → Инструменты для dsh-toolmap.
-// Два режима: «Просмотр» — рендер секции ровно в том виде, в каком она уходит
-// в системный промпт; «Редактирование» — YAML конфига плагина. Сохранение идёт
-// через ConfigForms, секция промпта читает конфиг на лету, без перезапуска.
+// Settings → Tools → ToolMap page for dsh-toolmap.
+// Two modes: View renders the section exactly as it reaches the system prompt;
+// Edit edits the plugin's YAML config. Saves go through ConfigForms and the
+// prompt section reads config live, without a restart.
 window.__ModuleLoader__.load({
   id: 'dsh-toolmap',
   factory(require) {
@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
     const PKG = 'toolmap';
     const FIELDS = ['header', 'rules', 'domains', 'nix', 'install'];
-    const DEFAULT_HEADER = 'Инструментарий (единый манифест)';
+    const DEFAULT_HEADER = 'Tooling manifest';
     const NIX_KEYS = ['shell', 'oneoff', 'persistent', 'rule'];
     const DOMAIN_KEYS = ['domain', 'tool', 'fallback', 'when'];
     const INSTALL_KEYS = ['name', 'how'];
@@ -126,7 +126,7 @@ window.__ModuleLoader__.load({
       return typeof value === 'string' && value.trim() !== '' ? value : fallback;
     }
 
-    // ---- YAML: подмножество под схему конфига ---------------------------------
+    // ---- YAML: a subset of YAML covering the config schema --------------------
 
     function yamlScalar(value) {
       const s = String(value ?? '');
@@ -191,24 +191,24 @@ window.__ModuleLoader__.load({
       const s = raw.trim();
       if (s === '') return '';
       if (s[0] === '"') {
-        if (!s.endsWith('"') || s.length < 2) throw new YamlError(`строка ${lineNo}: незакрытая двойная кавычка`);
+        if (!s.endsWith('"') || s.length < 2) throw new YamlError(`line ${lineNo}: unterminated double quote`);
         return s.slice(1, -1)
           .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
           .replace(/\\(["\\nt])/g, (_, ch) => (ch === 'n' ? '\n' : ch === 't' ? '\t' : ch));
       }
       if (s[0] === "'") {
-        if (!s.endsWith("'") || s.length < 2) throw new YamlError(`строка ${lineNo}: незакрытая одинарная кавычка`);
+        if (!s.endsWith("'") || s.length < 2) throw new YamlError(`line ${lineNo}: unterminated single quote`);
         return s.slice(1, -1).replace(/''/g, "'");
       }
-      if (/^[[{]/.test(s)) throw new YamlError(`строка ${lineNo}: flow-коллекции не поддерживаются — пишите блочным YAML`);
+      if (/^[[{]/.test(s)) throw new YamlError(`line ${lineNo}: flow collections are unsupported — use block YAML`);
       return s;
     }
 
     function splitKey(piece, lineNo) {
       const idx = piece.indexOf(':');
-      if (idx <= 0) throw new YamlError(`строка ${lineNo}: ожидалось «ключ: значение»`);
+      if (idx <= 0) throw new YamlError(`line ${lineNo}: expected "key: value"`);
       const key = piece.slice(0, idx).trim();
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new YamlError(`строка ${lineNo}: недопустимый ключ «${key}»`);
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new YamlError(`line ${lineNo}: invalid key "${key}"`);
       return [key, piece.slice(idx + 1)];
     }
 
@@ -231,7 +231,7 @@ window.__ModuleLoader__.load({
         if (line === null) break;
         const lineNo = i + 1;
         const indent = indentOf(line);
-        if (indent !== 0) throw new YamlError(`строка ${lineNo}: неожиданный отступ`);
+        if (indent !== 0) throw new YamlError(`line ${lineNo}: unexpected indentation`);
         const [key, rest] = splitKey(line.trim(), lineNo);
         seen += 1;
         i += 1;
@@ -241,14 +241,14 @@ window.__ModuleLoader__.load({
           continue;
         }
         if (key === 'order') {
-          // order живёт в профиле, а не в config плагина: принимаем строку, но не сохраняем.
+          // order lives in the profile, not in the plugin config: accept the line, do not save it.
           parseScalar(rest, lineNo);
           continue;
         }
         if (key === 'rules' || key === 'domains' || key === 'install' || key === 'nix') {
           if (rest.trim() !== '') {
             if (rest.trim() === '[]' && key !== 'nix') continue;
-            throw new YamlError(`строка ${lineNo}: для «${key}» ожидался блок с отступом или []`);
+            throw new YamlError(`line ${lineNo}: expected an indented block or [] for "${key}"`);
           }
           if (key === 'nix') {
             while (i < lines.length) {
@@ -257,7 +257,7 @@ window.__ModuleLoader__.load({
               if (indentOf(inner) === 0) break;
               const innerNo = i + 1;
               const [nixKey, nixRest] = splitKey(inner.trim(), innerNo);
-              if (!NIX_KEYS.includes(nixKey)) throw new YamlError(`строка ${innerNo}: неизвестный ключ nix «${nixKey}»`);
+              if (!NIX_KEYS.includes(nixKey)) throw new YamlError(`line ${innerNo}: unknown nix key "${nixKey}"`);
               state.nix[nixKey] = parseScalar(nixRest, innerNo);
               i += 1;
             }
@@ -270,7 +270,7 @@ window.__ModuleLoader__.load({
             const innerNo = i + 1;
             if (indentOf(inner) === 0) break;
             const itemText = inner.trim();
-            if (!itemText.startsWith('-')) throw new YamlError(`строка ${innerNo}: ожидался элемент списка «- …»`);
+            if (!itemText.startsWith('-')) throw new YamlError(`line ${innerNo}: expected a list item "- …"`);
             const body = itemText.slice(1).trim();
             i += 1;
             if (key === 'rules') {
@@ -280,7 +280,7 @@ window.__ModuleLoader__.load({
             const item = {};
             if (body !== '') {
               const [field, fieldRest] = splitKey(body, innerNo);
-              if (!allowed.includes(field)) throw new YamlError(`строка ${innerNo}: неизвестное поле «${field}»`);
+              if (!allowed.includes(field)) throw new YamlError(`line ${innerNo}: unknown field "${field}"`);
               item[field] = parseScalar(fieldRest, innerNo);
             }
             while (i < lines.length) {
@@ -290,7 +290,7 @@ window.__ModuleLoader__.load({
               if (indentOf(cont) <= indent) break;
               if (cont.trim().startsWith('-')) break;
               const [field, fieldRest] = splitKey(cont.trim(), contNo);
-              if (!allowed.includes(field)) throw new YamlError(`строка ${contNo}: неизвестное поле «${field}»`);
+              if (!allowed.includes(field)) throw new YamlError(`line ${contNo}: unknown field "${field}"`);
               item[field] = parseScalar(fieldRest, contNo);
               i += 1;
             }
@@ -298,13 +298,13 @@ window.__ModuleLoader__.load({
           }
           continue;
         }
-        throw new YamlError(`строка ${lineNo}: неизвестный ключ «${key}»`);
+        throw new YamlError(`line ${lineNo}: unknown key "${key}"`);
       }
-      if (seen === 0) throw new YamlError('пустой YAML: ожидались header, domains и остальные ключи');
+      if (seen === 0) throw new YamlError('empty YAML: expected header, domains and the other keys');
       return state;
     }
 
-    // ---- Рендер: зеркало lib/render.js ---------------------------------------
+    // ---- Render: mirror of lib/render.js -------------------------------------
 
     function cell(value) {
       return String(value ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ').trim();
@@ -338,40 +338,40 @@ window.__ModuleLoader__.load({
 
     function renderText(cfg) {
       const value = readValue(cfg);
-      const lines = [`## ${value.header}`, '', 'Один домен — один инструмент; fallback называть явно.'];
+      const lines = [`## ${value.header}`, '', 'One domain, one tool; name the fallback explicitly.'];
       if (value.domains.length) {
-        lines.push('', '| Домен | Инструмент | Fallback | Когда |', '| --- | --- | --- | --- |');
+        lines.push('', '| Domain | Tool | Fallback | When |', '| --- | --- | --- | --- |');
         for (const row of value.domains) {
           lines.push(`| ${cell(row.domain)} | ${cell(row.tool)} | ${cell(row.fallback)} | ${cell(row.when)} |`);
         }
       } else {
-        lines.push('', '> Таблица доменов пуста: заполните Settings → Инструменты.');
+        lines.push('', '> Domain table is empty: fill it in Settings → Tools → ToolMap.');
       }
       if (value.nix.shell) {
-        lines.push('', `Nix: разово \`${value.nix.shell}\`, постоянно — \`${value.nix.persistent}\`.`);
+        lines.push('', `Nix: one-off \`${value.nix.shell}\`, permanent — \`${value.nix.persistent}\`.`);
       }
       if (value.rules.length) {
-        lines.push('', 'Правила:');
+        lines.push('', 'Rules:');
         for (const rule of value.rules) lines.push(`- ${rule}`);
       }
       return lines.join('\n');
     }
 
-    // ---- Рендер секции для просмотра ------------------------------------------
+    // ---- Render the section for the View tab ----------------------------------
 
     function renderSection(value) {
       const nodes = [
         h('h2', { key: 'title', style: styles.viewTitle }, value.header),
         h('p', { key: 'intro', style: styles.viewIntro },
-          'Один домен — один инструмент; fallback называть явно.'),
+          'One domain, one tool; name the fallback explicitly.'),
         h('div', { key: 'domains-head', style: styles.sectionHead },
-          'Домены',
+          'Domains',
           h('span', { style: styles.count }, `· ${value.domains.length}`)),
       ];
 
       if (value.domains.length === 0) {
         nodes.push(h('div', { key: 'domains-empty', style: styles.empty },
-          'Таблица доменов пуста. Заполните её в режиме «Редактирование» или сбросьте значения.'));
+          'The domain table is empty. Fill it in Edit mode or reset to defaults.'));
       } else {
         nodes.push(h('div', { key: 'domains-list', style: styles.domainList },
           value.domains.map((row, index) => h('div', { key: `d${index}`, style: styles.domainCard },
@@ -382,17 +382,17 @@ window.__ModuleLoader__.load({
               h('span', { style: styles.metaLabel }, 'fallback'),
               h('span', { style: styles.metaValue }, row.fallback)),
             h('div', { style: styles.metaLine },
-              h('span', { style: styles.metaLabel }, 'когда'),
+              h('span', { style: styles.metaLabel }, 'when'),
               h('span', { style: styles.metaValue }, row.when || '—'))))));
       }
 
       if (value.nix.shell || value.nix.oneoff || value.nix.persistent || value.nix.rule) {
         nodes.push(h('div', { key: 'nix-head', style: styles.sectionHead }, 'Nix'));
         const nixRows = [
-          ['разово', value.nix.shell],
-          ['пакет', value.nix.oneoff],
-          ['постоянно', value.nix.persistent],
-          ['правило', value.nix.rule],
+          ['one-off', value.nix.shell],
+          ['package', value.nix.oneoff],
+          ['permanent', value.nix.persistent],
+          ['rule', value.nix.rule],
         ].filter(([, textValue]) => textValue);
         nodes.push(h('div', { key: 'nix', style: { display: 'flex', flexDirection: 'column', gap: 6 } },
           nixRows.map(([label, textValue]) => h('div', { key: label, style: styles.nixRow },
@@ -402,7 +402,7 @@ window.__ModuleLoader__.load({
 
       if (value.rules.length) {
         nodes.push(h('div', { key: 'rules-head', style: styles.sectionHead },
-          'Правила',
+          'Rules',
           h('span', { style: styles.count }, `· ${value.rules.length}`)));
         nodes.push(h('ol', { key: 'rules', style: styles.rules },
           value.rules.map((rule, index) => h('li', { key: `r${index}` }, rule))));
@@ -410,7 +410,7 @@ window.__ModuleLoader__.load({
 
       if (value.install.length) {
         nodes.push(h('div', { key: 'install-head', style: styles.sectionHead },
-          'Установка',
+          'Installation',
           h('span', { style: styles.count }, `· ${value.install.length}`)));
         nodes.push(h('div', { key: 'install', style: { display: 'flex', flexDirection: 'column', gap: 8 } },
           value.install.map((row, index) => h('div', {
@@ -424,18 +424,18 @@ window.__ModuleLoader__.load({
       return nodes;
     }
 
-    // ---- Валидация и запись ---------------------------------------------------
+    // ---- Validation and writes ------------------------------------------------
 
     function validate(d) {
-      if (!d.header.trim()) return 'Заголовок секции не может быть пустым.';
-      if (d.domains.length === 0) return 'Нужен хотя бы один домен: без него агент не получит маршрутов.';
+      if (!d.header.trim()) return 'Section header cannot be empty.';
+      if (d.domains.length === 0) return 'At least one domain is required; otherwise the agent gets no routes.';
       for (let i = 0; i < d.domains.length; i += 1) {
-        if (!d.domains[i].domain.trim()) return `Домен в строке ${i + 1} пустой.`;
-        if (!d.domains[i].tool.trim()) return `Инструмент в строке ${i + 1} пустой.`;
+        if (!d.domains[i].domain.trim()) return `Row ${i + 1}: domain is empty.`;
+        if (!d.domains[i].tool.trim()) return `Row ${i + 1}: tool is empty.`;
       }
-      if (d.rules.some((rule) => !rule.trim())) return 'Правило не может быть пустым.';
+      if (d.rules.some((rule) => !rule.trim())) return 'A rule cannot be empty.';
       for (let i = 0; i < d.install.length; i += 1) {
-        if (!d.install[i].name.trim() || !d.install[i].how.trim()) return `Инструкция установки ${i + 1}: заполните оба поля.`;
+        if (!d.install[i].name.trim() || !d.install[i].how.trim()) return `Install instruction ${i + 1}: fill in both fields.`;
       }
       return '';
     }
@@ -465,7 +465,7 @@ window.__ModuleLoader__.load({
       ];
     }
 
-    // ---- Страница -------------------------------------------------------------
+    // ---- Page -----------------------------------------------------------------
 
     function ConfigPage(props) {
       const form = props.form;
@@ -489,7 +489,7 @@ window.__ModuleLoader__.load({
         if (forceSync.current || yaml === base) setYaml(nextYaml);
         forceSync.current = false;
         setBase(nextYaml);
-        // yaml/base намеренно не в deps: иначе эффект зациклится на своём setYaml.
+        // yaml/base are intentionally not in deps: otherwise the effect loops on its own setYaml.
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [snapshot.status, snapshot.revision]);
 
@@ -502,10 +502,10 @@ window.__ModuleLoader__.load({
       }, [yaml]);
 
       if (snapshot.status === 'unavailable') {
-        return h('p', { style: styles.err }, 'Профиль не публикует секцию toolmap.');
+        return h('p', { style: styles.err }, 'Profile does not expose a toolmap section.');
       }
       if (snapshot.status === 'loading') {
-        return h('p', { style: styles.muted }, 'Чтение настроек…');
+        return h('p', { style: styles.muted }, 'Reading settings…');
       }
 
       const dirty = yaml !== base;
@@ -519,9 +519,9 @@ window.__ModuleLoader__.load({
         setSaving(true); setError(''); setNotice('');
         try {
           const ok = await form.mutate(toOps(parsed.value));
-          if (!ok) { setError('Хост отклонил конфиг: проверьте значения.'); return; }
+          if (!ok) { setError('Host rejected the config: check the values.'); return; }
           forceSync.current = true;
-          setNotice('Сохранено: агент получит обновлённый манифест на следующем шаге.');
+          setNotice('Saved: the agent will receive the updated manifest on its next step.');
         } catch (e) {
           setError(String(e?.message ?? e));
         } finally {
@@ -535,8 +535,8 @@ window.__ModuleLoader__.load({
         try {
           forceSync.current = true;
           const ok = await form.mutate(FIELDS.map((field) => ({ op: 'unset', path: [field] })));
-          if (!ok) { setError('Хост не сбросил значения.'); return; }
-          setNotice('Вернулись заводские значения из плагина.');
+          if (!ok) { setError('Host did not reset the values.'); return; }
+          setNotice('Restored factory defaults from the plugin.');
         } catch (e) {
           setError(String(e?.message ?? e));
         } finally {
@@ -544,20 +544,20 @@ window.__ModuleLoader__.load({
         }
       };
 
-      // Спрашиваем хост, а не свой рендер: доказательством считается только
-      // настоящая сборка системного промпта.
+      // Ask the host, not our own renderer: only a real system-prompt assembly
+      // counts as proof.
       const runProbe = async () => {
         setProbing(true); setProbe(null);
         try {
           const res = await fetch('/toolmap/probe', { headers: { accept: 'application/json' } });
           const data = await res.json();
           if (!data || data.ok !== true) {
-            setProbe({ ok: false, describe: data?.error ?? `Хост ответил HTTP ${res.status}.` });
+            setProbe({ ok: false, describe: data?.error ?? `Host responded HTTP ${res.status}.` });
           } else {
             setProbe({ ok: true, present: data.present, describe: data.describe });
           }
         } catch (e) {
-          setProbe({ ok: false, describe: `Проба не дошла до хоста: ${String(e?.message ?? e)}` });
+          setProbe({ ok: false, describe: `Probe failed to reach the host: ${String(e?.message ?? e)}` });
         } finally {
           setProbing(false);
         }
@@ -572,37 +572,37 @@ window.__ModuleLoader__.load({
 
       const body = mode === 'view'
         ? (parsed.ok
-          ? h('article', { style: { display: 'flex', flexDirection: 'column', gap: 10 }, 'aria-label': 'Рендер манифеста' },
+          ? h('article', { style: { display: 'flex', flexDirection: 'column', gap: 10 }, 'aria-label': 'Manifest render' },
             renderSection(parsed.value))
-          : h('p', { style: styles.err, role: 'alert' }, `YAML не разобран: ${parsed.error}`))
+          : h('p', { style: styles.err, role: 'alert' }, `YAML parse failed: ${parsed.error}`))
         : h('textarea', {
           style: styles.textarea,
           value: yaml,
           spellCheck: false,
           disabled: !snapshot.writable,
-          'aria-label': 'YAML конфига',
+          'aria-label': 'Config YAML',
           onChange: (e) => { setYaml(e.target.value); setError(''); setNotice(''); },
         });
 
       return h('div', { style: styles.root },
         h('div', { style: styles.card },
           h('div', { style: styles.row },
-            tab('view', 'Просмотр'),
-            tab('edit', 'Редактирование'),
+            tab('view', 'View'),
+            tab('edit', 'Edit'),
             h('button', {
               type: 'button', style: styles.btn, disabled: probing, onClick: runProbe,
-            }, probing ? 'Проверка…' : 'Проверить в промпте'),
+            }, probing ? 'Checking…' : 'Check in prompt'),
             h('span', { style: { flex: 1 } }),
-            h('span', { style: styles.badge }, dirty ? 'не сохранено' : 'сохранено'),
-            h('button', { type: 'button', style: styles.btn, disabled: locked, onClick: reset }, 'Сбросить'),
+            h('span', { style: styles.badge }, dirty ? 'unsaved' : 'saved'),
+            h('button', { type: 'button', style: styles.btn, disabled: locked, onClick: reset }, 'Reset'),
             h('button', {
               type: 'button', style: styles.primary,
               disabled: locked || mode !== 'edit' || !dirty || !parsed.ok,
               onClick: save,
-            }, saving ? 'Сохранение…' : 'Сохранить')),
+            }, saving ? 'Saving…' : 'Save')),
           mode === 'edit'
             ? h('p', { style: styles.muted },
-              'YAML конфига плагина. Правки применяются к следующему шагу, перезапуск не нужен.')
+              'Plugin config YAML. Changes apply on the next step; no restart needed.')
             : null,
           body,
           probe ? h('p', {
@@ -613,7 +613,7 @@ window.__ModuleLoader__.load({
           invalid && dirty && parsed.ok ? h('p', { style: styles.err, role: 'alert' }, invalid) : null,
           error ? h('p', { style: styles.err, role: 'alert' }, error) : null,
           notice ? h('p', { style: styles.ok }, notice) : null,
-          !snapshot.writable ? h('p', { style: styles.muted }, 'Документ конфигурации только для чтения.') : null));
+          !snapshot.writable ? h('p', { style: styles.muted }, 'Config document is read-only.') : null));
     }
 
     function AgentCoreIcon(props) {
@@ -630,11 +630,11 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.configForms.whileServed([PKG], () => {
           const disposeSection = ctx.slots.inject('settings.section', () => ctx.slots.register({
-            name: 'settings.section', id: 'toolmap', order: 14, label: 'Инструменты',
+            name: 'settings.section', id: 'toolmap', order: 14, label: 'ToolMap',
             inject: () => ({ form: ctx.configForms.get(PKG) }),
           }, ConfigPage));
           const disposeIcon = ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
-            name: 'settings.section.icon', id: 'toolmap', order: 14, label: 'Инструменты',
+            name: 'settings.section.icon', id: 'toolmap', order: 14, label: 'ToolMap',
           }, AgentCoreIcon));
           return () => {
             disposeIcon();

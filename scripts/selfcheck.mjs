@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Шесть проверок с доказательством: схема, бюджет, домены, синхронность TOOLS.md,
-// поведение пробы и самый свежий лог сессии. Каждая строка — PASS/FAIL и факт,
-// по которому видно, что именно проверено. Код возврата 1 при любом FAIL.
+// Six evidence checks: schema, budget, domains, TOOLS.md sync, probe behavior,
+// and the newest session log. Each line is PASS/FAIL with the fact that was
+// checked. Exit code 1 on any FAIL.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -19,48 +19,48 @@ const cfg = normalizeConfig(defaultConfig())
 const short = renderShort(cfg)
 const long = renderLong(cfg)
 
-// 1. Схема: заводские значения проходят z-схему и дают непустой конфиг.
+// 1. Schema: defaults pass the z-schema and produce a non-empty config.
 try {
   const parsed = Config({})
   const domains = parsed.domains?.get?.() ?? []
   const header = parsed.header?.get?.()
   check('schema parses defaults', Array.isArray(domains) && domains.length === cfg.domains.length && typeof header === 'string' && header.length > 0,
-    `${domains.length} доменов, заголовок «${header}», order ${parsed.order}`)
+    `${domains.length} domains, header "${header}", order ${parsed.order}`)
 } catch (error) {
   check('schema parses defaults', false, String(error?.message ?? error))
 }
 
-// 2. Бюджет: секция и реестр не должны бесконечно расти.
+// 2. Budget: the section and registry must not grow without bound.
 check('render budget', short.length < 4000 && long.length < 12000,
   `short ${short.length} ch, long ${long.length} ch`)
 
-// 3. Домены: нет пустых полей и нет двух строк на один домен.
+// 3. Domains: no empty fields and no duplicate rows per domain.
 const empty = cfg.domains.filter((row) => !row.domain || !row.tool).length
 const seen = new Set()
 const dupes = cfg.domains.filter((row) => (seen.has(row.domain) ? true : (seen.add(row.domain), false)))
 check('domains well formed', empty === 0 && dupes.length === 0,
-  `${cfg.domains.length} строк, пустых ${empty}, дублей ${dupes.length}${dupes.length ? `: ${dupes.map((d) => d.domain).join(', ')}` : ''}`)
+  `${cfg.domains.length} rows, ${empty} empty, ${dupes.length} duplicates${dupes.length ? `: ${dupes.map((d) => d.domain).join(', ')}` : ''}`)
 
-// 4. TOOLS.md совпадает с рендером заводских значений.
+// 4. TOOLS.md matches the render of the default values.
 const toolsPath = new URL('../TOOLS.md', import.meta.url)
 const onDisk = existsSync(toolsPath) ? readFileSync(toolsPath, 'utf8') : ''
 check('TOOLS.md in sync', onDisk.trim() === long.trim(),
-  onDisk ? `${onDisk.length} ch в файле, ${long.length} ch в рендере` : 'файла нет')
+  onDisk ? `${onDisk.length} ch on disk, ${long.length} ch rendered` : 'file is missing')
 
-// 5. Проба: находит секцию и распознаёт подмену complete-промптом.
+// 5. Probe: finds the section and recognizes a complete-prompt override.
 const hit = probeAssembly([
   { name: 'other', text: 'abc' },
   { name: 'toolmap:manifest', text: 'xyz12' },
 ])
 const frozen = probeAssembly([{ name: 'preset:complete', text: 'full prompt' }])
 check('probe logic', hit.present && hit.position === 2 && hit.chars === 5 && frozen.frozenByComplete && !frozen.present,
-  `нашли позицию ${hit.position}/${hit.total}, ${hit.chars} симв.; подмена complete распознана: ${frozen.frozenByComplete}`)
+  `found position ${hit.position}/${hit.total}, ${hit.chars} chars; complete override recognized: ${frozen.frozenByComplete}`)
 
-// 6. Доказательство из настоящей сессии: новейший лог хранит секцию в сообщениях.
+// 6. Evidence from a real session: the newest log carries the section in messages.
 const home = process.env.DSH_HOME ?? join(homedir(), '.agent', 'agents', 'dsh', 'home')
 const log = newestSessionLog(join(home, 'sessions'))
 if (!log) {
-  check('session log carries section', false, `лог не найден под ${join(home, 'sessions')}`)
+  check('session log carries section', false, `no log found under ${join(home, 'sessions')}`)
 } else {
   let text = ''
   try {
@@ -69,9 +69,9 @@ if (!log) {
     text = ''
   }
   const headerHits = text.split(DEFAULT_HEADER).length - 1
-  const tableHits = text.split('| Домен | Инструмент |').length - 1
+  const tableHits = text.split('| Domain | Tool |').length - 1
   check('session log carries section', headerHits > 0 && tableHits > 0,
-    `${log.slug}/${log.id.slice(0, 15)}: заголовок ${headerHits}×, таблица ${tableHits}×`)
+    `${log.slug}/${log.id.slice(0, 15)}: header ${headerHits}×, table ${tableHits}×`)
 }
 
 function newestSessionLog(root) {
@@ -100,5 +100,5 @@ for (const row of results) {
   if (!row.ok) failed++
   console.log(`${row.ok ? 'PASS' : 'FAIL'} ${row.label} — ${row.detail}`)
 }
-console.log(`\n${results.length - failed}/${results.length} проверок прошли`)
+console.log(`\n${results.length - failed}/${results.length} checks passed`)
 process.exit(failed === 0 ? 0 : 1)

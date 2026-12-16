@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Проверяет заводской манифест: обязательные маршруты, бюджет промпта, разделы TOOLS.md.
+// Checks the default manifest: required routes, prompt budget, TOOLS.md sections.
 import { defaultConfig } from '../lib/defaults.js'
 import { normalizeConfig, renderLong, renderShort } from '../lib/render.js'
 
@@ -11,9 +11,9 @@ const checks = [
   [short.includes('playwright'), 'browser row'],
   [short.includes('readimage'), 'vision row'],
   [short.includes('nix shell nixpkgs#'), 'nix line'],
-  [short.includes('- Один домен — один инструмент'), 'rules rendered'],
-  [long.includes('## Как ставить прочие инструменты'), 'install section'],
-  [long.includes('## Чего не делать'), 'forbidden section'],
+  [short.includes('- One domain, one tool'), 'rules rendered'],
+  [long.includes('## Installing other tools'), 'install section'],
+  [long.includes("## Don't"), 'forbidden section'],
   [short.length < 4000, `short budget (${short.length} ch)`],
 ]
 let bad = 0

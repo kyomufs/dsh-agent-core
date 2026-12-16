@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Генерирует TOOLS.md из заводских значений lib/defaults.js.
+// Generates TOOLS.md from the default values in lib/defaults.js.
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
